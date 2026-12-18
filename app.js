@@ -212,7 +212,7 @@ $("roll").addEventListener("click",()=>{
     }
   })().catch(error=>{
     console.error("Erreur pendant le déplacement",error);
-    showModal("Erreur de jeu",`<p class="modal-text">${escapeHtml(error?.message || String(error))}</p></p>`,[{label:"Continuer",primary:true,action:nextTurn}]);
+    showModal("Erreur de jeu",`<p class="modal-text">${escapeHtml(error?.message || String(error))}</p>`,[{label:"Continuer",primary:true,action:nextTurn}]);
   });
 });
 async function activateSpace(index,type){
@@ -223,6 +223,7 @@ async function openGageSpace(index){
   const player=state.players[state.active];
   const phase=PHASE_KEYS[state.phase]==="anal"&&!player.anal?"avance":PHASE_KEYS[state.phase];
   let categories=[...(state.categories[index]||[])];
+  let available=[];
   try{
     const client=await getSupabase();
     if(!client) throw new Error("Supabase n'est pas configuré. Ajoute ta clé anon dans supabase.js.");
@@ -232,7 +233,7 @@ async function openGageSpace(index){
     const excluded=new Set(state.players.map(pl=>pl.exclude).filter(Boolean));
     const isEnabled=value=>value===true||value===1||value==="1"||String(value).toLowerCase()==="true";
     const hasCategory=cat=>!excluded.has(cat)&&rows.some(row=>isEnabled(row[cat])||row.type_special===cat||row.categorie===cat);
-    const available=CATEGORIES.map(c=>c[0]).filter(hasCategory);
+    available=CATEGORIES.map(c=>c[0]).filter(hasCategory);
     if(!available.length){
       showModal("Aucun gage disponible",`<p class="modal-text">Aucun gage compatible avec ${escapeHtml(player.name)}, son genre et la phase ${PHASES[state.phase]} n'est disponible dans les catégories autorisées.</p>`,[{label:"Passer",action:nextTurn}]);
       return;
