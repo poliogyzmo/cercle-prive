@@ -19,6 +19,52 @@ const MODES = {court:[2,2,2,2,2],progressif:[4,4,3,2,2],intense:[2,2,3,4,4],long
 // Plateau fixe de 20 cases : Chance en 7 et 13 ; préférences en 8, 9, 14 et 15.
 const SPACE_TYPES = Array.from({length:20},(_,i)=>[6,12].includes(i)?"chance":"gage");
 const state = {players:[],active:0,phase:0,mode:"court",quotas:[2,2,2,2,2],positions:[0,0],tokens:[3,3],counts:[[0,0,0,0,0],[0,0,0,0,0]],used:new Set(),categories:[],pending:null,finished:false,log:[],chanceVisited:[0,0],deck:[]};
+let timerInterval = null;
+let soundContext = null;
+function prepareSound(){
+  try{
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(AudioCtx&&!soundContext) soundContext=new AudioCtx();
+    if(soundContext?.state==="suspended") soundContext.resume();
+  }catch(error){console.warn("Son du timer indisponible",error);}
+}
+function playTimerSound(){
+  try{
+    if(!soundContext) return;
+    if(soundContext.state==="suspended") soundContext.resume();
+    const now=soundContext.currentTime;
+    [0,0.32,0.64].forEach(offset=>{
+      const oscillator=soundContext.createOscillator();
+      const gain=soundContext.createGain();
+      oscillator.type="sine";oscillator.frequency.value=880;
+      gain.gain.setValueAtTime(0.0001,now+offset);
+      gain.gain.exponentialRampToValueAtTime(0.22,now+offset+0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.22);
+      oscillator.connect(gain);gain.connect(soundContext.destination);
+      oscillator.start(now+offset);oscillator.stop(now+offset+0.24);
+    });
+  }catch(error){console.warn("Impossible de jouer le signal sonore",error);}
+}
+function stopGageTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}}
+function startGageTimer(totalSeconds){
+  stopGageTimer();
+  const bar=$("gage-timer-bar"),label=$("gage-timer-remaining"),status=$("gage-timer-status");
+  if(!bar||!label||!status||!totalSeconds)return;
+  const started=Date.now();
+  const update=()=>{
+    const elapsed=(Date.now()-started)/1000;
+    const remaining=Math.max(0,totalSeconds-elapsed);
+    const minutes=Math.floor(remaining/60),seconds=Math.floor(remaining%60);
+    label.textContent=`${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
+    bar.style.width=`${Math.max(0,remaining/totalSeconds*100)}%`;
+    if(remaining<=0){
+      stopGageTimer();status.textContent="Temps écoulé";status.classList.add("finished");
+      bar.style.width="0%";playTimerSound();
+    }
+  };
+  status.textContent="Temps restant";status.classList.remove("finished");
+  update();timerInterval=setInterval(update,250);
+}
 
 const $ = id => document.getElementById(id);
 window.addEventListener("error", event => {
@@ -191,6 +237,7 @@ function log(message){state.log.unshift(message);state.log=state.log.slice(0,12)
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 $("roll").addEventListener("click",()=>{
   if(state.finished||state.pending)return;
+  prepareSound();
   const roll=1+Math.floor(Math.random()*6);$("die").textContent=roll;
   const p=state.active,old=state.positions[p],next=(old+roll)%20;
   const passed=old+roll>=20;$("roll").disabled=true;
@@ -281,47 +328,62 @@ async function fetchGage(category){
   let client=null;
   try{client=await getSupabase();}catch(e){console.error(e);}
   if(!client)return {error:"Supabase n'est pas configuré. Ajoute ta clé anon dans supabase.js."};
-  const p=state.players[state.active],phase=PHASE_KEYS[state.phase]==="anal"&&!p.anal?"avance":PHASE_KEYS[state.phase];
-  const {data,error}=await client.from("gages").select("*").in("genre",[p.genre,"mixte"]).eq("niveau",phase).eq("lieu","interieur").limit(500);
+  // Le genre filtré est toujours celui du joueur qui vient de lancer le dé,
+  // et non celui du partenaire qui reçoit le gage.
+  const activePlayer=state.players[state.active];
+  const phase=PHASE_KEYS[state.phase]==="anal"&&!activePlayer.anal?"avance":PHASE_KEYS[state.phase];
+  const {data,error}=await client.from("gages").select("*")
+    .in("genre",[activePlayer.genre,"mixte"])
+    .eq("niveau",phase).eq("lieu","interieur").limit(500);
   if(error)return {error:error.message};
   const isEnabled=value=>value===true||value===1||value==="1"||String(value).toLowerCase()==="true";
   let rows=(data||[]).filter(row=>isEnabled(row[category])||row.type_special===category||row.categorie===category);
   rows=rows.filter(row=>!state.used.has(String(row.id)));
-  if(!rows.length)return {error:`Aucun gage disponible pour ${categoryLabel(category)} en phase ${phase}. Vérifie les colonnes de ta table Supabase.`};
+  if(!rows.length)return {error:`Aucun gage compatible avec le genre de ${activePlayer.name} pour ${categoryLabel(category)} en phase ${phase}.`};
   return {row:pick(rows)};
 }
 async function drawGage(category){
   closeModal();
   const result=await fetchGage(category);
   if(result.error){showModal("Aucun gage disponible",`<p class="modal-text">${escapeHtml(result.error)}</p>`,[{label:"Passer",action:nextTurn}]);return;}
-  const row=result.row;state.used.add(String(row.id));state.pending={row,category,rerolls:0};
+  const row=result.row;state.used.add(String(row.id));state.pending={row,category,rerolls:0,param:null,durationSeconds:null};
   showGageCard();
 }
 function showGageCard(){
   const {row,category}=state.pending;
-  let param="";let paramText="";
-  if(row.parametre==="duree"){param=`${3+Math.floor(Math.random()*3)} minutes`;paramText=`Durée : ${param}`;}
-  if(row.parametre==="nombre"){param=String(5+Math.floor(Math.random()*16));paramText=`Nombre : ${param}`;}
-  state.pending.param=param;
-  const gifUrl=String(row.gif_url||"").trim();
-  const gifHtml=/^https?:\/\//i.test(gifUrl)
-    ? `<img class="gage-image" src="${escapeHtml(gifUrl)}" alt="Illustration du gage" loading="eager" onerror="this.hidden=true">`
-    : "";
-  const partnerName=state.players[1-state.active].name;
-  showModal(`Gage · ${categoryLabel(category)}`,`${gifHtml}<div class="gage-text"><strong>${escapeHtml(partnerName)} :</strong> « ${escapeHtml(row.texte||"Gage sans texte")} »</div>${paramText?`<p class="parameter">${paramText}</p>`:""}`,[
-    {label:"Valider le gage",primary:true,action:()=>{state.counts[state.active][state.phase]++;state.pending=null;log(`${state.players[state.active].name} valide un gage (${categoryLabel(category)}).`);closeModal();advancePhaseIfReady();nextTurn();}},
-    {label:"Changer le gage (1 jeton)",disabled:state.tokens[state.active]<1,action:async()=>{spendToken();const result=await fetchGage(category);if(result.error){showModal("Aucun autre gage",`<p class="modal-text">${escapeHtml(result.error)}</p>`,[{label:"Revenir au gage",action:showGageCard}]);return;}state.used.add(String(result.row.id));state.pending.row=result.row;state.pending.rerolls=0;showGageCard();}},
-    {label:"Passer",action:()=>{log(`${state.players[state.active].name} passe un gage.`);state.pending=null;closeModal();nextTurn();}}
-  ]);
-  if(row.parametre==="duree"||row.parametre==="nombre"){
-    addModalButton("Relancer le paramètre (1 jeton)",state.tokens[state.active]<1,()=>{spendToken();showGageCardWithReroll();});
+  if(!state.pending.param){
+    if(row.parametre==="duree"){
+      const minutes=3+Math.floor(Math.random()*3);
+      state.pending.param=`${minutes} minutes`;state.pending.durationSeconds=minutes*60;
+    }else if(row.parametre==="nombre"){
+      state.pending.param=String(5+Math.floor(Math.random()*16));state.pending.durationSeconds=null;
+    }else{state.pending.param="";state.pending.durationSeconds=null;}
   }
-}
-function showGageCardWithReroll(){
-  const row=state.pending.row;
-  let param=row.parametre==="duree"?`${3+Math.floor(Math.random()*3)} minutes`:String(5+Math.floor(Math.random()*16));
-  state.pending.param=param;
-  $("modal-body").querySelector(".parameter").textContent=(row.parametre==="duree"?"Durée : ":"Nombre : ")+param;
+  const partnerName=state.players[1-state.active].name;
+  const gifUrl=String(row.gif_url||"").trim();
+  const visualHtml=/^https?:\/\//i.test(gifUrl)
+    ? `<img class="gage-image" src="${escapeHtml(gifUrl)}" alt="Illustration du gage" loading="eager" onerror="this.hidden=true">`
+    : `<div class="gage-image-placeholder"><span>✦</span><small>LE CERCLE PRIVÉ</small></div>`;
+  let instruction="";
+  if(row.parametre==="nombre"){
+    instruction=`<div class="parameter parameter-number">Tu dois recevoir <strong>${escapeHtml(state.pending.param)}</strong> coups, compte-les à voix haute.</div>`;
+  }else if(row.parametre==="duree"){
+    instruction=`<div class="parameter parameter-duration">Durée prévue : ${escapeHtml(state.pending.param)}</div>
+      <div class="gage-timer"><div class="gage-timer-heading"><span id="gage-timer-status">Temps restant</span><strong id="gage-timer-remaining">${Math.floor(state.pending.durationSeconds/60)}:00</strong></div><div class="gage-timer-track"><div id="gage-timer-bar" class="gage-timer-bar"></div></div></div>`;
+  }
+  const body=`<div class="gage-layout"><div class="gage-visual">${visualHtml}</div><div class="gage-details"><div class="gage-text"><strong>${escapeHtml(partnerName)} :</strong> ${escapeHtml(row.texte||"Gage sans texte")}</div>${instruction}</div></div>`;
+  showModal(`Gage · ${categoryLabel(category)}`,body,[
+    {label:"Valider le gage",primary:true,action:()=>{stopGageTimer();state.counts[state.active][state.phase]++;state.pending=null;log(`${state.players[state.active].name} valide un gage (${categoryLabel(category)}).`);closeModal();advancePhaseIfReady();nextTurn();}},
+    {label:"Changer le gage (1 jeton)",disabled:state.tokens[state.active]<1,action:async()=>{if(!spendToken())return;stopGageTimer();const result=await fetchGage(category);if(result.error){showModal("Aucun autre gage",`<p class="modal-text">${escapeHtml(result.error)}</p>`,[{label:"Revenir au gage",action:showGageCard}]);return;}state.used.add(String(result.row.id));state.pending.row=result.row;state.pending.param=null;state.pending.durationSeconds=null;state.pending.rerolls=0;showGageCard();}},
+    {label:"Passer",action:()=>{stopGageTimer();log(`${state.players[state.active].name} passe un gage.`);state.pending=null;closeModal();nextTurn();}}
+  ]);
+  if(row.parametre==="duree"&&state.pending.durationSeconds)startGageTimer(state.pending.durationSeconds);
+  if(row.parametre==="nombre"||row.parametre==="duree"){
+    addModalButton("Relancer le paramètre (1 jeton)",state.tokens[state.active]<1,()=>{
+      if(!spendToken())return;
+      stopGageTimer();state.pending.param=null;state.pending.durationSeconds=null;showGageCard();
+    });
+  }
 }
 function drawChance(){
   const cards=[
@@ -344,14 +406,19 @@ function showSimpleCard(title,symbol,text,callback){
   showModal(title,`<div class="card-face"><div class="symbol">${symbol}</div><h3>${title}</h3><p>${text}</p></div>`,[{label:"Continuer",primary:true,action:callback||nextTurn}]);
 }
 function showModal(title,body,buttons=[]){
-  $("modal-title").textContent=title;$("modal-body").innerHTML=body;$("modal-buttons").innerHTML="";
+  const modal=$("modal"),buttonContainer=$("modal-buttons");
+  // Remet le conteneur des boutons à sa place avant de reconstruire une fenêtre.
+  if(buttonContainer.parentElement!==modal) modal.appendChild(buttonContainer);
+  $("modal-title").textContent=title;$("modal-body").innerHTML=body;buttonContainer.innerHTML="";
   buttons.forEach(b=>addModalButton(b.label,b.disabled,b.action,b.primary));
-  $("modal").classList.remove("hidden");
+  const details=$("modal-body").querySelector(".gage-details");
+  if(details) details.appendChild(buttonContainer);
+  modal.classList.remove("hidden");
 }
 function addModalButton(label,disabled,action,primary=false){
   const b=document.createElement("button");b.className=`choice-button ${primary?"primary":""}`;b.textContent=label;b.disabled=!!disabled;b.addEventListener("click",action);$("modal-buttons").appendChild(b);
 }
-function closeModal(){$("modal").classList.add("hidden");}
+function closeModal(){stopGageTimer();$("modal").classList.add("hidden");}
 $("modal-close").addEventListener("click",closeModal);
 function spendToken(){if(state.tokens[state.active]>0){state.tokens[state.active]--;renderAll();return true;}return false;}
 function advancePhaseIfReady(){

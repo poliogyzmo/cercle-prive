@@ -153,3 +153,80 @@ main{max-width:1450px;margin:auto}.screen{padding:48px 28px 65px}.setup{max-widt
 /* Suppression definitive de tout contour coloré autour des figurines */
 .pawn,.pawn.p1,.pawn.p2,.pawn svg{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;}
 .pawn:focus,.pawn:focus-visible{outline:0!important;}
+
+/* Fenêtre des gages : illustration à gauche, consignes et commandes à droite */
+.modal-card:has(.gage-layout){
+  width:min(1120px,94vw);
+  max-width:94vw;
+  height:min(780px,90vh);
+  max-height:90vh;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  gap:0;
+  overflow:hidden;
+  padding:clamp(16px,2.2vw,28px);
+}
+.modal-card:has(.gage-layout) #modal-title{grid-row:1;margin:4px 38px 16px;font-size:clamp(25px,3vw,36px)}
+.modal-card:has(.gage-layout) #modal-body{
+  grid-row:2;
+  min-height:0;
+  overflow:hidden;
+  display:block;
+  padding:0;
+}
+.gage-layout{
+  width:100%;height:100%;min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+  gap:clamp(16px,2.4vw,30px);
+  align-items:stretch;
+}
+.gage-visual{
+  min-width:0;min-height:0;overflow:hidden;
+  display:grid;place-items:center;
+  background:radial-gradient(ellipse at center,#352536,#100b11 78%);
+  border:1px solid var(--line);
+  padding:10px;
+}
+.gage-visual .gage-image{
+  display:block;width:100%;height:100%;min-width:0;min-height:0;
+  max-width:100%;max-height:100%;object-fit:contain;
+  margin:0;border:0;background:transparent;
+}
+.gage-image-placeholder{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--gold-light);background:repeating-linear-gradient(45deg,#211522 0,#211522 12px,#261a28 12px,#261a28 24px)}
+.gage-image-placeholder span{font-size:clamp(48px,8vw,100px);color:var(--gold)}
+.gage-image-placeholder small{font-size:10px;letter-spacing:4px}
+.gage-details{min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vh,22px);overflow:auto;padding:8px 5px}
+.gage-details .gage-text{
+  flex:0 0 auto;margin:0;padding:clamp(16px,2vw,26px);
+  font-size:clamp(22px,2.4vw,34px);line-height:1.35;text-align:left;
+}
+.gage-details .parameter{margin:0;text-align:left;line-height:1.35}
+.gage-details .parameter-number{
+  padding:clamp(14px,2vw,22px);
+  color:var(--cream);font-family:'Cormorant Garamond',serif;
+  font-size:clamp(23px,2.5vw,35px);font-weight:600;
+  background:#170f17;border-left:3px solid var(--gold);
+}
+.gage-details .parameter-number strong{display:inline-block;color:var(--gold-light);font-size:1.45em;padding:0 4px}
+.gage-details .parameter-duration{font-size:16px;color:var(--gold-light);font-weight:600}
+.gage-timer{padding:14px 16px;background:#170f17;border:1px solid var(--line)}
+.gage-timer-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;color:var(--muted);font-size:12px}
+.gage-timer-heading strong{font:600 clamp(24px,3vw,36px) 'Cormorant Garamond',serif;color:var(--gold-light);font-variant-numeric:tabular-nums}
+.gage-timer-status.finished{color:var(--gold-light);font-weight:700}
+.gage-timer-track{height:13px;border-radius:20px;overflow:hidden;background:#09070a;border:1px solid #6f5a3d}
+.gage-timer-bar{height:100%;width:100%;border-radius:20px;background:linear-gradient(90deg,#8b5a48,#c9a765,#f0d99f);transition:width .2s linear}
+.gage-details .modal-buttons{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:9px;margin: auto 0 0;padding-top:8px}
+.gage-details .modal-buttons .choice-button{width:100%;min-height:42px;font-size:12px}
+@media(max-width:700px){
+  .modal-card:has(.gage-layout){width:94vw;max-width:94vw;height:92vh;max-height:92vh;padding:14px}
+  .modal-card:has(.gage-layout) #modal-title{font-size:25px;margin:2px 32px 12px}
+  .modal-card:has(.gage-layout) #modal-body{overflow:auto}
+  .gage-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,42vh) auto;gap:12px;height:auto;min-height:100%}
+  .gage-visual{min-height:180px}
+  .gage-details{overflow:visible;gap:12px;padding:0 2px 6px}
+  .gage-details .gage-text{font-size:clamp(21px,5vw,27px);padding:14px}
+  .gage-details .parameter-number{font-size:clamp(21px,5vw,27px)}
+  .gage-details .modal-buttons{margin-top:0}
+}
