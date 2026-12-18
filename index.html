@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#160f16">
+  <title>Le Cercle Privé</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">C</span><span>LE CERCLE <b>PRIVÉ</b></span></a>
+  <span class="top-status">JEU DE PLATEAU · 2 JOUEURS</span>
+</header>
+
+<main>
+<section id="setup" class="screen setup">
+  <div class="eyebrow">UN CERCLE PRIVÉ · UNE PARTIE À DEUX</div>
+  <h1>Le Cercle <em>Privé</em></h1>
+  <p class="intro">Configurez votre partie avant de rejoindre le plateau.</p>
+
+  <div class="setup-grid">
+    <article class="panel">
+      <div class="panel-title"><span>01</span><div><h2>Premier joueur</h2><p>Identité et préférences</p></div></div>
+      <label>Nom<input id="p1name" value="Joueur 1" maxlength="24"></label>
+      <label>Genre<select id="p1genre"><option value="femme">Femme</option><option value="homme">Homme</option></select></label>
+      <label>Catégorie préférée<select id="p1prefer" class="category"></select></label>
+      <label>Catégorie exclue<select id="p1exclude" class="category"></select></label>
+      <label class="inline"><input id="p1anal" type="checkbox" checked> Inclure la phase Anal</label>
+    </article>
+    <article class="panel">
+      <div class="panel-title"><span>02</span><div><h2>Second joueur</h2><p>Identité et préférences</p></div></div>
+      <label>Nom<input id="p2name" value="Joueur 2" maxlength="24"></label>
+      <label>Genre<select id="p2genre"><option value="homme">Homme</option><option value="femme">Femme</option></select></label>
+      <label>Catégorie préférée<select id="p2prefer" class="category"></select></label>
+      <label>Catégorie exclue<select id="p2exclude" class="category"></select></label>
+      <label class="inline"><input id="p2anal" type="checkbox" checked> Inclure la phase Anal</label>
+    </article>
+  </div>
+
+  <article class="panel modes">
+    <div class="panel-title"><span>03</span><div><h2>Format de la partie</h2><p>Nombre de gages par phase et par joueur</p></div></div>
+    <div class="mode-grid">
+      <label class="mode selected"><input type="radio" name="mode" value="court" checked><b>Court</b><small>2 · 2 · 2 · 2 · 2</small></label>
+      <label class="mode"><input type="radio" name="mode" value="progressif"><b>Progressif</b><small>4 · 4 · 3 · 2 · 2</small></label>
+      <label class="mode"><input type="radio" name="mode" value="intense"><b>Intense</b><small>2 · 2 · 3 · 4 · 4</small></label>
+      <label class="mode"><input type="radio" name="mode" value="long"><b>Long</b><small>4 · 4 · 4 · 4 · 4</small></label>
+      <label class="mode"><input type="radio" name="mode" value="custom"><b>Personnalisé</b><small>Choisir les quotas</small></label>
+    </div>
+    <div id="custom-quotas" class="custom-quotas hidden">
+      <label>Début<input type="number" min="0" max="12" value="2" data-phase="0"></label>
+      <label>Mains<input type="number" min="0" max="12" value="2" data-phase="1"></label>
+      <label>Bouche<input type="number" min="0" max="12" value="2" data-phase="2"></label>
+      <label>Avancé<input type="number" min="0" max="12" value="2" data-phase="3"></label>
+      <label>Anal<input type="number" min="0" max="12" value="2" data-phase="4"></label>
+    </div>
+  </article>
+  <div class="setup-bottom"><p id="setup-error"></p><button id="start" class="gold-button">Commencer la partie <span>→</span></button></div>
+</section>
+
+<section id="game" class="screen hidden">
+  <div class="game-header"><div><div class="eyebrow left">LA PARTIE EST OUVERTE</div><h1>Le Cercle <em>Privé</em></h1></div><button id="restart" class="outline-button">Nouvelle partie</button></div>
+  <div class="game-layout">
+    <aside class="panel sidebar">
+      <div class="active-box"><small>JOUEUR ACTIF</small><h2 id="active-name">Joueur 1</h2><p id="phase-name">Phase : Début</p></div>
+      <div id="player-summary"></div>
+      <div class="token-help"><span>✦</span><div><b>Jetons Initiative</b><p>Renouveler les catégories, changer de gage ou relancer le paramètre.</p></div></div>
+      <div class="legend"><span>● Gage</span><span>● Chance</span><span>● Défi</span><span>● Spéciale</span></div>
+    </aside>
+    <section class="board-column">
+      <div id="board" class="board">
+        <div class="board-center">
+          <div class="center-star">✦</div><div class="center-name">LE CERCLE<br><em>PRIVÉ</em></div><div class="center-date">EST. 1924</div>
+          <div class="die" id="die">—</div><button id="roll" class="gold-button roll">Lancer le dé</button>
+          <p id="game-message">À vous de jouer.</p>
+        </div>
+        <div id="spaces" class="spaces"></div>
+        <div id="pawns" class="pawns"></div>
+      </div>
+    </section>
+    <aside class="panel sidebar">
+      <small class="eyebrow left">CARNET DE PARTIE</small><h2 class="side-heading">Progression</h2>
+      <div id="progress"></div>
+      <div class="log"><small>ÉVÉNEMENTS</small><ul id="log"><li>La partie commence.</li></ul></div>
+    </aside>
+  </div>
+</section>
+</main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card"><button id="modal-close" class="modal-close">×</button><div class="eyebrow">LE CERCLE PRIVÉ</div><h2 id="modal-title">À vous de choisir</h2><div id="modal-body"></div><div id="modal-buttons" class="modal-buttons"></div></div>
+</div>
+<footer><span>LE CERCLE PRIVÉ</span><span>Élégance · Jeu · Complicité</span></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
