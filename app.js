@@ -162,13 +162,13 @@ function renderBoard(){
   const box=$("pawns");box.innerHTML="";
   state.players.forEach((player,p)=>{
     const pawn=document.createElement("div");pawn.className=`pawn ${p===0?"p1":"p2"}`;pawn.title=player.name;
-    pawn.innerHTML=pawnSvg(p);
+    pawn.innerHTML=pawnSvg(player.genre);
     box.appendChild(pawn);
   });
   renderPawns();
 }
-function pawnSvg(playerIndex){
-  if(playerIndex===0) return `<svg viewBox="0 0 64 112" role="img" aria-label="Figurine 3D en smoking">
+function pawnSvg(playerGenre){
+  if(String(playerGenre).toLowerCase()==="homme") return `<svg viewBox="0 0 64 112" role="img" aria-label="Figurine 3D en smoking">
     <defs>
       <linearGradient id="baseM" x2="1" y2="1"><stop stop-color="#fff0c4"/><stop offset=".35" stop-color="#d4ad68"/><stop offset=".72" stop-color="#8d6336"/><stop offset="1" stop-color="#f1d99b"/></linearGradient>
       <linearGradient id="suitM" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#56505a"/><stop offset=".32" stop-color="#17151b"/><stop offset=".7" stop-color="#30232d"/><stop offset="1" stop-color="#09090d"/></linearGradient>
@@ -308,7 +308,7 @@ async function openGageSpace(index){
   showCategorySelection(index,categories,available);
 }
 function showCategorySelection(index,categories,available){
-  showModal(`Case ${index+1} · Choisissez une catégorie`,`<p class="modal-text">Deux catégories sont disponibles pour cette case. Choisissez celle du prochain gage.</p>`,categories.map((category,i)=>({label:categoryLabel(category),primary:i===0,action:()=>drawGage(category)})));
+  showModal(`Case ${index+1} · Choisissez une catégorie`,`<div class="category-selection"><p class="modal-text">Choisissez la catégorie du prochain gage.</p><p class="category-selection-hint">Sélectionnez l’une des catégories proposées ci-dessous.</p></div>`,categories.map((category,i)=>({label:categoryLabel(category),primary:i===0,action:()=>drawGage(category)})));
   addModalButton("Renouveler les deux catégories (1 jeton)",state.tokens[state.active]<1||available.filter(cat=>!categories.includes(cat)).length<2,()=>{
     if(!spendToken())return;
     const alternatives=available.filter(cat=>!categories.includes(cat));
@@ -412,7 +412,10 @@ function showModal(title,body,buttons=[]){
   $("modal-title").textContent=title;$("modal-body").innerHTML=body;buttonContainer.innerHTML="";
   buttons.forEach(b=>addModalButton(b.label,b.disabled,b.action,b.primary));
   const details=$("modal-body").querySelector(".gage-details");
+  const categorySelection=$("modal-body").querySelector(".category-selection");
+  buttonContainer.classList.toggle("category-buttons",!!categorySelection);
   if(details) details.appendChild(buttonContainer);
+  else if(categorySelection) categorySelection.appendChild(buttonContainer);
   modal.classList.remove("hidden");
 }
 function addModalButton(label,disabled,action,primary=false){
